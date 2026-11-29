@@ -130,7 +130,7 @@ The localizer factory uses that model's type, so it looks in the same resource f
 Custom attributes do not get a built-in localization adapter automatically.
 Returning the raw English ErrorMessage would leave this validation untranslated.
 
-It is fine to see English for now. We will generate a second language in Step 11.
+It is fine to see English for now. We will generate a second language in Step 12.
 
 !!! tip "Understanding `ValidationAttribute`"
 

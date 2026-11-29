@@ -292,7 +292,7 @@ Sign in with the development account:
 - Username: `admin`
 - Password: `Admin@123456!`
 
-These are development credentials. We will change the password before publishing in Step 12.
+These are development credentials. We will change the password before publishing in Step 13.
 
 ## Checkpoint 1 - Your starting application works
 
