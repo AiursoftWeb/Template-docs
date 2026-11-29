@@ -1,369 +1,188 @@
-# Step 12 - Run Your App in Docker
+# Step 12 - Let the App Speak Another Language
 
-**Our goal:** package the app, start a private local container, and prove that its notes survive replacement.
+**Our goal:** generate one language, select it in the browser, and check the new pages.
+English stays the source language. We will generate resources, not write a second set of views.
 
-We will do the local checks first.
-A public server and external sign-in are a separate, optional part at the end.
+Stop the server with **Ctrl+C** before changing resource files.
 
-Stop the development server with **Ctrl+C**.
-Docker will use the same port, so do not leave both running.
+## 12.1 Check that our text can be found
+
+The tool looks for literal English keys such as this one:
+
+```cshtml
+<h1>@Localizer["Recycle bin"]</h1>
+```
+
+Our Uploads, RecycleBin, and ApiKeys views already use this pattern.
+When a template string contains placeholders that JavaScript fills in later (such as `#api-keys-loc` in Step 11), pass literal placeholder arguments like `@Localizer["Showing {0}-{1} of {2}", "{0}", "{1}", "{2}"]` so `IViewLocalizer` does not throw a `FormatException`.
+The validation model uses the template's DataAnnotations localization support.
+
+Keep browser scripts in separate JavaScript files.
+Step 3's hidden HTML attributes carry translated messages to that script.
+A JavaScript file cannot evaluate Razor syntax.
+
+## 12.2 Prepare the translation tool
 
 ```bash
 cd ~/Source/MyOrg.MarkToHtml
 ```
 
-This returns to the repository root, where Dockerfile lives.
-
-## 12.1 Check the three base-image addresses
-
-Open the generated Dockerfile in your editor.
-Voyager may have replaced the infrastructure registry name with your organization name.
-Our project is MyOrg.MarkToHtml, but these existing infrastructure images still belong to Aiursoft.
-
-Find the **three existing FROM lines**.
-Make their image addresses match these lines:
-
-```dockerfile
-FROM --platform=$BUILDPLATFORM hub.aiursoft.com/node:24-alpine AS npm-env
-FROM --platform=$BUILDPLATFORM hub.aiursoft.com/aiursoft/internalimages/dotnet AS build-env
-FROM hub.aiursoft.com/aiursoft/internalimages/dotnetonlyruntime
-```
-
-The first stage prepares browser libraries.
-The second compiles the .NET application.
-The third runs the published result.
-
-These lines are not a whole Dockerfile to paste over the original.
-Keep the commands between them.
-Keep CSPROJ_PATH and PROJ_NAME pointing at **MyOrg.MarkToHtml**.
-
-If you see `hub.myOrg.com/myOrg/...`, correct those image addresses before building.
-An `invalid reference format` error here is not a C# error.
-
-### Check registry access before building
-
-The base images are hosted on Aiursoft's registry, which requires authorized access.
-If this Docker account is not already logged in, obtain your own registry credentials first.
+This returns to the repository root.
 
 ```bash
-sudo docker login hub.aiursoft.com
+dotnet tool install --global Aiursoft.Dotlang
 ```
 
-This signs the same sudo Docker client we use for building into that registry.
-Enter your own registry username, then the authorized registry password or access token at the hidden prompt.
-**Expected:** `Login Succeeded`.
-
-A login without sudo uses a different user's credential store on this Linux setup.
-Do not copy someone else's token or create substitute base images to get past an access error.
-
-## 12.2 Check the application before packaging
+This installs the existing resource-generation tool.
+**Expected:** a successful installation message. An already-installed message is fine.
 
 ```bash
-npm --prefix ./src/MyOrg.MarkToHtml/wwwroot install
+cd src/MyOrg.MarkToHtml
 ```
 
-This installs frontend dependencies in the named folder without changing the terminal's current folder.
-`--prefix` tells npm where to find package.json.
+This selects the web project, where the tool can find our csproj.
+Do not run these commands in the solution root.
 
 ```bash
-npm --prefix ./src/MyOrg.MarkToHtml/wwwroot run build
+pwd
 ```
 
-This runs the same frontend build used in the image.
-**Expected:** successful completion.
+**Expected:** a path ending in `/src/MyOrg.MarkToHtml`.
+
+## 12.3 Get your own translation access
+
+The following example uses Aiursoft's Ollama-compatible localization endpoint.
+You need an authorized API token and access to its localization model.
+
+If you develop outside Aiursoft, substitute your own endpoint and model.
+If you do not have access yet, pause this exercise here; the English app still works.
+Do not borrow a deployed application's token.
 
 ```bash
-ls ./src/MyOrg.MarkToHtml/wwwroot/node_modules/codemirror/lib/codemirror.js
+read -rsp 'Ollama API token: ' OLLAMA_API_KEY
 ```
 
-This checks that CodeMirror survived pruning.
-**Expected:** the file's path. If it is missing, revisit the keep object in Step 2.
+This waits for you to paste your own token and press Enter.
+The token is not shown while you type. That is intentional.
+
+```bash
+printf '\n'
+```
+
+This prints a newline so the next terminal output starts on a fresh line.
+It does not print the token.
+
+Do not enable shell tracing, take process listings during translation, or commit the token.
+The tool receives it as a command argument while it runs.
+
+## 12.4 Generate one kind of resource at a time
+
+```bash
+dotlang auto-generate-view-injections-for-aiursoft-template --path .
+```
+
+This adds discoverable page-title and navigation keys to the template's existing injector.
+`--path .` means the current web-project folder.
+**Expected:** the tool reports the strings it found or added.
+
+```bash
+dotlang generate-resx-csharp --path . --languages zh-CN --model aiursoft-localization:latest --token "$OLLAMA_API_KEY" --instance https://ollama.aiursoft.com/api/chat -c 2
+```
+
+This translates C# Localizer keys for Simplified Chinese.
+`--languages zh-CN` limits this first exercise to one language.
+`--model` and `--instance` choose the authorized model and endpoint.
+`-c 2` limits concurrent translation work to two requests.
+
+```bash
+dotlang generate-resx-view --path . --languages zh-CN --model aiursoft-localization:latest --token "$OLLAMA_API_KEY" --instance https://ollama.aiursoft.com/api/chat -c 2
+```
+
+This translates keys from Razor views, including the Uploads, RecycleBin, and ApiKeys pages.
+**Expected:** view resource files under Resources, with translated values.
+It can take a while. Wait for the prompt to return.
+
+```bash
+dotlang generate-resx-annotations --path . --languages zh-CN --model aiursoft-localization:latest --token "$OLLAMA_API_KEY" --instance https://ollama.aiursoft.com/api/chat -c 2
+```
+
+This handles display and validation annotations.
+Check the actual generated resources; an exit code alone does not prove a key was found.
+
+```bash
+dotlang auto-dedup-resx-keys --path .
+```
+
+This removes redundant resource keys using the tool's existing rules.
+It can also touch existing resource languages; the translation commands above were limited to zh-CN.
+Review its changes along with the generated files.
+
+```bash
+unset OLLAMA_API_KEY
+```
+
+This removes the token variable from this terminal.
+Do this after the generation commands, including when a command fails and you decide to stop.
+
+## Checkpoint 12A - Resources actually exist
+
+In the editor, look under Resources for the generated view files.
+Check Uploads/Index, RecycleBin/Index, and ApiKeys/Index.
+
+Find the keys `Upload a note image` and `Recycle bin`.
+Their zh-CN values should be translated, not empty.
+
+Check the controller, page-title, and annotation resources too.
+Keep format placeholders such as `{0}` intact.
+
+Review the diff. The tool can change source injections as well as resx files.
+Do not handwrite parallel translation files to hide a missing extraction result.
+
+## Checkpoint 12B - See the language in the app
+
+```bash
+cd ../..
+```
+
+This returns from the web project to the repository root.
 
 ```bash
 dotnet build ./MyOrg.MarkToHtml.sln
 ```
 
-This compiles the application. **Expected:** no build errors.
+This compiles the generated resources into the application.
+**Expected:** a successful build.
 
 ```bash
-Storage__Path="$PWD/.tutorial-test-data" dotnet test ./MyOrg.MarkToHtml.sln
+dotnet run --project ./src/MyOrg.MarkToHtml/MyOrg.MarkToHtml.csproj
 ```
 
-This runs the template's existing tests with their own file-storage folder.
-The variable assignment applies only to this command; it avoids mixing test files with the notes and pictures you created by hand.
-**Expected:** all discovered tests pass.
-Do not continue with a failing test; read its failure message first.
+This starts the newly built app.
 
-## 12.3 Build the image
+In the browser:
 
-```bash
-sudo docker build -t myorg/marktohtml:local .
-```
+1.
 
-`build` reads Dockerfile.
-`-t` gives the result a name and tag. The final dot selects the current folder as build context.
-`sudo` lets this Linux setup talk to the Docker service.
+Sign in and open the language selector.
+2.
 
-**Expected:** the build finishes and creates `myorg/marktohtml:local`.
-The first build downloads dependencies and can take several minutes.
+Select Simplified Chinese.
+3.
 
-A registry authentication error means the base images are not accessible with your current account.
-Use your authorized registry access; do not silently replace the template's build/runtime images.
+Open Uploads, RecycleBin, and ApiKeys.
 
-## Checkpoint 12A - The image exists
+Check that the headings changed.
+4.
 
-```bash
-sudo docker image ls myorg/marktohtml
-```
+Check the page title, validation feedback, and editor Copy feedback.
+5.
 
-This lists the image we just built.
-**Expected:** a row with repository `myorg/marktohtml` and tag `local`.
+Switch back to English and confirm the same actions still work.
 
-An image is the packaged application. A container is a running instance of it.
-Next we will create that instance.
+A changed language code alone is not success. Read the visible text.
+English fallback means a resource may be missing; investigate that key.
 
-## 12.4 Create a persistent data volume
+Save the reviewed injections and generated resources together in Git.
+Press **Ctrl+C** when you are done checking.
 
-```bash
-sudo docker volume create marktohtml-data
-```
-
-This creates a Docker-managed folder for our data.
-**Expected:** `marktohtml-data`.
-
-The template image uses `/data` for its SQLite database, uploads, settings, and protection keys.
-We will attach the same volume whenever we replace the container.
-
-```bash
-sudo docker run -d --name marktohtml \
-  -p 127.0.0.1:5000:5000 \
-  -v marktohtml-data:/data \
-  myorg/marktohtml:local
-```
-
-Copy this whole block as **one command**.
-A backslash joins the next line; do not put spaces after it.
-
-- `-d` starts the container in the background.
-- `--name marktohtml` gives it a name we can use in later commands.
-- `-p 127.0.0.1:5000:5000` connects local port 5000 to container port 5000.
-- `127.0.0.1` keeps this experiment reachable only from this machine.
-- `-v marktohtml-data:/data` attaches our persistent volume to the image's data folder.
-- The final line chooses the image we built.
-
-**Expected:** Docker prints a container ID.
-The app may need a few seconds to start and apply migrations.
-
-Open `http://localhost:5000` in the browser.
-This is a **fresh database** in the volume; it does not automatically contain the notes from development.
-Sign in with the initial administrator account.
-
-Open `http://localhost:5000/Manage/ChangePassword` and change the development password.
-You can also reach it through the personal account settings.
-Do this while the app is still private.
-
-## Checkpoint 12B - Health and real data both work
-
-Create a note containing `My Docker note`.
-Upload a picture, paste its Markdown into that note, and save again.
-Reopen the note and confirm the picture loads.
-
-Now check the health endpoint:
-
-```bash
-curl --fail http://localhost:5000/health
-```
-
-This asks the application whether it is healthy.
-`--fail` makes an HTTP error fail the command.
-**Expected:** `Healthy`.
-
-```bash
-sudo docker inspect --format '{{.State.Health.Status}}' marktohtml
-```
-
-This reads Docker's periodic health-check result.
-**Expected:** eventually `healthy`. `starting` means the first checks are still in progress.
-
-If the page or health check fails, look at this container's logs:
-
-```bash
-sudo docker logs --tail 50 marktohtml
-```
-
-This prints its latest 50 log lines.
-Look for startup, migration, or database-connection errors.
-A container being listed as running does not prove the app works.
-
-## Checkpoint 12C - A restart keeps your note
-
-```bash
-sudo docker restart marktohtml
-```
-
-This stops and starts the same container.
-Wait for the app to become healthy again.
-
-Sign in with your **changed** password.
-Open My Documents, then the Docker note.
-**Expected:** both the note and its picture are still available.
-
-## Checkpoint 12D - A replacement keeps your note too
-
-Let's replace the container while keeping its data volume.
-
-```bash
-sudo docker stop marktohtml
-```
-
-This stops only our application container.
-
-```bash
-sudo docker rm marktohtml
-```
-
-This removes that container. It does **not** remove the named volume.
-Do not run `docker volume rm marktohtml-data` if you want to keep the notes.
-
-Run the same `docker run` command from 12.4 again, with the same volume name.
-Wait for health, sign in, and reopen the note.
-
-**Expected:** the changed password, note, and picture all survive.
-That is our local deployment checkpoint. Well done.
-
-When trying a new application image later, back up the data first.
-
-For SQLite, use a consistent SQLite backup or stop the app while copying its database and journal files.
-
-For MySQL, back up that database separately as well as the app's uploaded files and keys.
-
-## 12.5 Optional - Plan the public server and external sign-in
-
-You can stop at the local Docker checkpoint if you do not have a server or identity-provider access yet.
-Do not copy placeholder hostnames into a real deployment.
-
-Before continuing, you need:
-
-- A server and hostname you are authorized to use.
-- DNS, a valid HTTPS certificate, and the server's normal reverse proxy.
-- Access to register an OIDC client and configure its allowed users/groups.
-- The intended management group and an account authorized to grant its permissions.
-
-For Aiursoft company hosting, follow the reviewed Box and business-onboarding process.
-A standalone `docker run` command does not register a company business or finish employee access setup.
-
-### Prepare the identity-provider client
-
-Register a confidential client for this application.
-Use a strict callback such as `https://notes.example.com/signin-oidc`.
-Replace that hostname with your actual approved hostname.
-
-Request `openid`, `profile`, and `email` scopes.
-Configure the provider to return the username, immutable subject, display name, email, and groups.
-Restrict who may sign in at the provider if this is an internal app.
-
-### Prepare permissions before switching login providers
-
-Use the role editor from Step 6 to create or select the actual management group, for example `leadership`.
-
-Grant only its intended capabilities while you still have authorized management access.
-
-Do not remove the working administrator first.
-
-Ordinary users can manage their own notes without document-administration permissions.
-External login admission and application permission grants are separate decisions.
-
-### Keep only the secret in the private file
-
-On the server, create a dedicated directory outside the repository:
-
-```bash
-sudo mkdir -p /etc/marktohtml
-```
-
-This creates the configuration directory if it does not exist.
-
-```bash
-sudo touch /etc/marktohtml/oidc.env
-```
-
-This creates the file if it is missing; it does not erase an existing file.
-
-```bash
-sudo chown root:root /etc/marktohtml/oidc.env
-```
-
-This assigns the file to root for this root-administered Docker example.
-
-```bash
-sudo chmod 600 /etc/marktohtml/oidc.env
-```
-
-This lets only its owner read or write the file.
-
-```bash
-sudoedit /etc/marktohtml/oidc.env
-```
-
-This opens the server's configured editor with controlled write access to that file.
-Use an editor you know; ask the server operator for help if its editor is unfamiliar.
-
-Enter one line, with your actual client secret, then save and close the editor:
-
-```text
-AppSettings__OIDC__ClientSecret=replace-with-your-real-client-secret
-```
-
-Protect this file so only the account administering deployment can read it.
-For this root-administered Docker example, use owner root and mode 0600.
-Do not commit it, print it, or paste it into this tutorial.
-
-Declare the public client ID, authority, group claim, and feature choices in reviewed deployment configuration.
-They are not secrets.
-
-### Recreate the container with the intended configuration
-
-Stop/remove the previous container as in 12D.
-Keep the same persistent volume.
-After replacing **every** example public value, the equivalent standalone command is:
-
-```bash
-sudo docker run -d --name marktohtml \
-  -p 127.0.0.1:5000:5000 \
-  -v marktohtml-data:/data \
-  --env-file /etc/marktohtml/oidc.env \
-  -e AppSettings__AuthProvider=OIDC \
-  -e AppSettings__OIDC__ClientId=notes-client \
-  -e AppSettings__OIDC__Authority=https://identity.example.com/application/o/notes/ \
-  -e AppSettings__AllowAnonymousUsage=false \
-  myorg/marktohtml:local
-```
-
-The first three options are the same container name, private port, and volume from the local example.
-`--env-file` reads the private client secret.
-
-Each `-e` sets one application setting:
-
-- AuthProvider selects external OIDC login.
-- ClientId identifies the client you registered.
-- Authority is that client's actual identity-provider issuer/authority.
-- AllowAnonymousUsage=false requires login before conversion as well as before saving notes.
-
-The template already expects `groups`, `preferred_username`, `sub`, `name`, and `email` for the identity claims.
-Override them only if your provider uses different names.
-Put this configuration in the target deployment's normal reviewed format, such as Compose.
-
-## Checkpoint 12E - Public access is a real login test
-
-This checkpoint needs your actual server and identity provider; a local image build cannot prove it.
-
-- Complete a real login and callback. A redirect to the identity provider alone is not enough.
-- Confirm an admitted ordinary user can save their own note and cannot use management actions.
-- Confirm the intended management group has its assigned capabilities.
-- Sign out and in after permission changes, so the cookie gets fresh claims.
-- Check the intended anonymous-access behavior.
-- Check uploads, the recycle bin, health, logs, backups, and persistent data on the target server.
-- Complete the company's registration and employee-trial steps when this is company hosting.
-
-You now know what to verify locally and what still needs a real deployment environment.
-The [after-class exercises](./step13.md) are optional. Pick one when you feel ready.
+Continue with [Step 13](./step13.md).

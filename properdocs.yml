@@ -29,6 +29,7 @@ nav:
     - Entity Design Guidelines: Features/EntityDesign.md
     - Global Settings: Features/GlobalSettings.md
     - Background Jobs (Canon): Features/BackgroundJob.md
+    - API Key Design & UX Baseline: Features/ApiKeys.md
     - Upgrade Guide: Features/UpgradeGuide.md
   - Quick Start:
     - Before Starting: Tutorial/before.md
@@ -42,6 +43,7 @@ nav:
     - Step 8 - Add Custom Validation: Tutorial/step8.md
     - Step 9 - Allow Users to Upload Files from Frontend: Tutorial/step9.md
     - Step 10 - Soft Delete and Recycle Bin Based on Background Tasks: Tutorial/step10.md
-    - Step 11 - Localize Application for Global Users: Tutorial/step11.md
-    - Step 12 - Deploy Application to a Real Server: Tutorial/step12.md
-    - Step 13 - After-Class Exercises: Tutorial/step13.md
+    - Step 11 - Add Personal API Keys and an HTTP API: Tutorial/step11.md
+    - Step 12 - Localize Application for Global Users: Tutorial/step12.md
+    - Step 13 - Deploy Application to a Real Server: Tutorial/step13.md
+    - Step 14 - After-Class Exercises: Tutorial/step14.md

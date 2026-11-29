@@ -20,6 +20,7 @@
 * **Background Job Processing:** "Fire-and-forget" support for long-running tasks (like emails or AI), featuring a GUI for queue management, parallel processing, and cancellation.
 * **Scheduled Task Management:** Handle recurring jobs like cleanup and synchronization with a comprehensive GUI for monitoring execution history and logs.
 * **Smart Configuration Overrides:** Supports both environment variables and database-backed settings, with automatic priority given to environment variables for seamless overrides.
+* **Production-Grade API Key Management:** Standardized [API Key design and UX baseline](./Features/ApiKeys.md) covering SHA-256 hash-only storage, 100-year expiration caps, atomic usage telemetry, non-rotating edits, and zero-dependency client-side search, sort, and pagination.
 
 ## Getting Started
 
@@ -38,6 +39,7 @@ Content:
 * [Step 8 - Add Custom Validation](./Tutorial/step8.md)
 * [Step 9 - Allow Users to Upload Files from the Frontend](./Tutorial/step9.md)
 * [Step 10 - Soft Delete and Recycle Bin, Based on Background Tasks](./Tutorial/step10.md)
-* [Step 11 - Localize the Application for a Global Audience](./Tutorial/step11.md)
-* [Step 12 - Deploy the Application to a Real Server](./Tutorial/step12.md)
-* [Step 13 - Post-Tutorial Exercises](./Tutorial/step13.md)
+* [Step 11 - Add Personal API Keys and an HTTP API](./Tutorial/step11.md)
+* [Step 12 - Localize the Application for a Global Audience](./Tutorial/step12.md)
+* [Step 13 - Deploy the Application to a Real Server](./Tutorial/step13.md)
+* [Step 14 - Post-Tutorial Exercises](./Tutorial/step14.md)
