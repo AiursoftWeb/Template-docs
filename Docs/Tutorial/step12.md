@@ -3,6 +3,8 @@
 **Our goal:** generate one language, select it in the browser, and check the new pages.
 English stays the source language. We will generate resources, not write a second set of views.
 
+For the complete extraction rules, common anti-patterns (ternary expressions, enums, controller messages, and localizer naming), and automation workflow, see [Localization with Dotlang](../Features/Localization.md).
+
 Stop the server with **Ctrl+C** before changing resource files.
 
 ## 12.1 Check that our text can be found
