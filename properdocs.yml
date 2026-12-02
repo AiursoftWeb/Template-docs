@@ -26,6 +26,7 @@ nav:
     - Model Validation: Features/Validation.md
     - File Upload: Features/SaveFile.md
     - DateTime Rendering: Features/DateTime.md
+    - Localization with Dotlang: Features/Localization.md
     - Entity Design Guidelines: Features/EntityDesign.md
     - Global Settings: Features/GlobalSettings.md
     - Background Jobs (Canon): Features/BackgroundJob.md
